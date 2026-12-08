@@ -77,7 +77,7 @@ vector<token> tokenize(string linie){
         if(isalpha(linie[i])){
 
             s.clear();
-            while(i<linie.size() && isalnum(linie[i])){
+            while(i<linie.size() && (isalnum(linie[i]) || linie[i] == '_')){
                 s.push_back(linie[i]);
                 i++;
             }
@@ -200,6 +200,7 @@ vector<token> tokenize(string linie){
         
         t.tip = UNKNOWN;
         t.val.clear(); t.val.push_back(linie[i]);
+        sol.push_back(t);
         i++;
        
     }
@@ -364,10 +365,12 @@ ASTnode* parse_expresie_aritmetica(vector<token> v){
     ASTnode* sol;
     vector<token> vaux;
 
-    bool corect_parantezat;
+    bool corect_parantezat=1;
+    bool exista_op = 0;
 
     elimina_paranteze(v);
 
+    /*
     if(!are_operator_aritmetic(v)){
         // un singur element
 
@@ -380,6 +383,7 @@ ASTnode* parse_expresie_aritmetica(vector<token> v){
         return sol;
 
     }
+        */
 
     // luam operatorul cel mai putin semnificant si impartim in functie de el (la stanga si dreapa)
 
@@ -390,9 +394,11 @@ ASTnode* parse_expresie_aritmetica(vector<token> v){
         grad = 0; // gradul de indentare in paranteze
         mini = INT_MAX;
 
-        for(i=0;i<v.size();i++){
+        for(i=v.size()-1;i>=0;i--){
 
             if(v[i].tip == OPERATOR_ARITMETIC){
+
+                exista_op = true;
 
                 if(operatori_aritmetici_grad1.find(v[i].val) != std::string::npos){
                     // + sau -, grad
@@ -432,6 +438,17 @@ ASTnode* parse_expresie_aritmetica(vector<token> v){
             exit(0);
         }
 
+        
+        if(exista_op == false){
+            if(v.size() == 1 && (v[0].tip == VARIABILA || v[0].tip==NUMAR ) ){
+                sol = new ASTnode(v[0]);
+                return sol;
+            }
+            else{
+                cout << "eroare : expresie aritmetica incorecta\n";
+            }
+        }
+
         /// impartim in funtie de poz
         sol = new ASTnode();
         sol -> t = v[poz]; // operatorul
@@ -453,6 +470,15 @@ ASTnode* parse_expresie_aritmetica(vector<token> v){
 
 ASTnode* parse_expresie_comparativa(vector<token> v){
 
+    /////
+
+    cout << "\nse rezolva expresia comparativa\n";
+    for(auto e : v)
+        cout << e.val << " ";
+    cout << endl;
+
+    /////  
+
     // (a + 2) * (1-b) <= c+2*(1-0)
 
     // un sigur operator comparativ!
@@ -461,7 +487,17 @@ ASTnode* parse_expresie_comparativa(vector<token> v){
     token op_comp;
     vector<token> l, r;
 
+    if(v.empty()){
+        cout << "eroare evaluare expresie comparativa : expresie goala\n";
+        exit(0);
+    }
+
     elimina_paranteze(v);
+
+    if(v.empty()){
+        cout << "eroare evaluare expresie comparativa : expresie goala\n";
+        exit(0);
+    }
 
     if(v[v.size()-1].val == ")"){
         if(stiva.empty()){
@@ -511,6 +547,15 @@ ASTnode* parse_expresie_comparativa(vector<token> v){
 
 ASTnode* parse_expresie_logica(vector<token> v){
 
+    /////
+
+    cout << "\nse rezolva expresia logica\n";
+    for(auto e : v)
+        cout << e.val << " ";
+    cout << endl;
+
+    /////  
+
     if(v.empty()){
         cout << "eroare : expresie logica goala (nu stiu exact cum)\n";
         exit(0);
@@ -531,6 +576,11 @@ ASTnode* parse_expresie_logica(vector<token> v){
 
     elimina_paranteze(v);
 
+    if(v.empty()){
+        cout << "eroare evaluare expresie logica : expresie goala\n";
+        exit(0);
+    }
+
     // luam operatorul cel mai putin semnificativ in ordinea (&, ^, |)
 
     grad = 0;
@@ -538,8 +588,9 @@ ASTnode* parse_expresie_logica(vector<token> v){
     int ord, ordmax = -1;
     token op;
     vector<token> l, r;
+    bool exista_op_logic = 0;
 
-    for(int i=0;i<v.size()-1;i++){
+    for(int i=v.size()-1;i>=0;i--){
 
         token e = v[i];
 
@@ -551,23 +602,36 @@ ASTnode* parse_expresie_logica(vector<token> v){
             continue;
         }
 
-        if(e.tip == OPERATOR_LOGIC){
-            if(grad > 0)
-                continue;
-            if(e.val == "&")
-                ord = 0;
-            if(e.val == "^")
-                ord = 1;
-            if(e.val == "|")
-                ord = 2;
-            if(ord > ordmax){
-                ordmax = ord;
-                poz = i;
-                op = v[i];
-            }
+        if(e.tip == OPERATOR_LOGIC && grad == 0){
+            exista_op_logic = true;
+            //if(grad > 0)
+            //    continue;
+  
+                
+                if(e.val == "&")
+                    ord = 0;
+                if(e.val == "^")
+                    ord = 1;
+                if(e.val == "|")
+                    ord = 2;
+                if(ord > ordmax){
+                    // cel mai din dreapta
+                    ordmax = ord;
+                    poz = i;
+                    op = v[i];
+                }
+
+            
         }
 
     }
+
+    if(!exista_op_logic){
+        sol = parse_expresie_comparativa(v);
+        return sol;
+    }
+
+    cout << "\noperatorul cel mai putin semnificativ : " << v[poz].val << endl;
 
     for(int i=0;i<poz;i++)
         l.push_back(v[i]);
@@ -575,8 +639,8 @@ ASTnode* parse_expresie_logica(vector<token> v){
         r.push_back(v[i]);
 
     sol -> t = op;
-    sol -> left = parse_expresie_comparativa(l);
-    sol -> right = parse_expresie_comparativa(r);
+    sol -> left = parse_expresie_logica(l);
+    sol -> right = parse_expresie_logica(r);
 
     if(l.empty())
         sol -> left = nullptr;
@@ -589,11 +653,16 @@ ASTnode* parse_expresie_logica(vector<token> v){
 
 bool este_expresie_logica(vector<token> v){
 
+    return true;
+
     // to do
 
 }
 
 vector<token> get_line(int ind){
+
+    vector<token> v;
+    return v;
 
     // to do
 
@@ -741,8 +810,41 @@ void afis(ASTnode* nod){
 
 }
 
+void print_ast(ASTnode* node) {
+
+    if(node == nullptr)
+        return;
+
+    if(node->left == nullptr && node->right == nullptr) {
+        cout << node->t.val;
+        return;
+    }
+
+    cout << "(";
+    print_ast(node->left);
+    cout << " " << node->t.val << " ";
+    print_ast(node->right);
+    cout << ")";
+}
+
+void test(){
+
+    vector<token> vec;
+    string s = "(a + b * (c - 2) < d : 3) & (x != y + z * 4 | m * (n + 1) > p - q) ^ r + 2 < s * t";
+    vec = tokenize(s);
+    ASTnode *nod;
+    nod = parse_expresie_logica(vec);
+
+    print_ast(nod);
+
+    cout << endl;
+
+}
 
 int32_t main(){
+
+    test();
+    return 0;
 
     vector<token> vec;
     //string s = "pentru i<-1,i != 11,i <- i+1 executa";
