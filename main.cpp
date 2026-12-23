@@ -32,16 +32,17 @@ public:
 
 const vector<string> cuvinte_cheie = {
     "citeste",  "afiseaza", "daca",   "cat_timp", "pentru",      "executa",
-    "continua", "operste",  "altfel", "atunci",   "sfarsit_daca"}; // to do :
+    "continua", "operste",  "altfel", "atunci",   "sfarsit_daca",
+    "sfarsit_pentru"}; // to do :
                                                                    // completat!
 
-const string operatori_aritmetici = "+*-:"; // to do
+const string operatori_aritmetici = "+*-:%"; // to do
 const string operatori_logici = "&|^";
 const string operatori_comparativi = "!=<>";
 const string seperatori = ",;";
 
 const string operatori_aritmetici_grad1 = "+-";
-const string operatori_aritmetici_grad2 = "*:";
+const string operatori_aritmetici_grad2 = "*:%";
 
 map<string, int> variabile;
 map<string, bool> vazut_variabila;
@@ -212,16 +213,22 @@ public:
   token t;
   ASTnode *left;
   ASTnode *right;
+  ASTnode *init;
+  bool hinit; // pentru for-uri, daca intructiunea de initializare a avut loc (poor design, i know)
 
   ASTnode(token tok) {
     t = tok;
     left = nullptr;
     right = nullptr;
+    init = nullptr;
+    hinit = false;
   }
   ASTnode() {
     t = token();
     left = nullptr;
     right = nullptr;
+    init = nullptr;
+    hinit = false;
   }
 };
 
@@ -638,14 +645,6 @@ bool este_expresie_logica(vector<token> v) {
 
 }
 
-vector<token> get_line(int ind) {
-
-  vector<token> v;
-  return v;
-
-  // to do
-}
-
 ASTnode *parse_line(vector<token> v, int ind) {
 
   /*
@@ -741,12 +740,61 @@ ASTnode *parse_line(vector<token> v, int ind) {
     return sol;
   }
 
-  if (contine(v, "altfel")) {
+  if (contine(v, "pentru")) {
+
+    // trebuie testata partea asta!
+
+    // practic un if, doar ca ultima instructiune duce iar la conditia de sus
+    /*
+    
+    format
+
+      PENTRU instructiune_initiala , expresie logica, instructiune_repetitiva ATUNCI
+        cod
+      sfarsit_pentru
+    
+    */
+
+    if(!(v.size() >= 4 && v[0].val == "pentru" && v[v.size()-1].val == "executa")){
+      cout << "eroare for\n";
+      exit(0);
+    }
+
+    vector<token> inst1, expr, inst2;
+    int i;
+
+    for(i = 1; i < v.size();i++){
+      if(v[i].tip == SEPARATOR && v[i].val == ",")
+        break;
+      inst1.push_back(v[i]);
+    }
+    i++;
+    for(; i < v.size();i++){
+      if(v[i].tip == SEPARATOR && v[i].val == ",")
+        break;
+      expr.push_back(v[i]);
+    }
+    i++;
+    for(; i < v.size();i++){
+      if(v[i].tip == CUVANT_CHEIE && v[i].val == "executa")
+        break;
+      inst2.push_back(v[i]);
+    }
+
+    sol -> t = v[0];
+    sol -> init = parse_line(inst1, 0); 
+    sol ->left = parse_expresie_logica(expr);
+    sol -> right = parse_line(inst2, 0);
 
     return sol;
   }
-  if (contine(v, "pentru")) {
 
+  if (contine(v, "sfarsit_pentru")) {
+    if(!(v.size() == 1 && v[0].tip == CUVANT_CHEIE && v[0].val == "sfarsit_pentru")){
+      cout << "eroare sfarsit_pentru\n";
+      exit(0);
+    }
+    sol->t = v[0];
     return sol;
   }
   if (contine(v, "cat_timp")) {
@@ -834,6 +882,8 @@ int compute_ASTnode(ASTnode *nod){
       return compute_ASTnode(nod->left) * compute_ASTnode(nod->right);
     if(curr.val == ":")
       return compute_ASTnode(nod->left) / compute_ASTnode(nod->right);
+    if(curr.val == "%")
+      return compute_ASTnode(nod->left) % compute_ASTnode(nod->right);
 
   }
 
@@ -865,6 +915,45 @@ int run_line(ASTnode *nod) {
             return 0;
           else
             return 1;
+        }
+
+        if(nod->t.val == "pentru"){
+
+          if(nod->hinit == 0){
+              run_line(nod->init);
+              nod->hinit = 1;
+
+              int val = compute_ASTnode(nod->left);
+              if(val)
+                return 0;
+              else{
+                nod->hinit = 0; // in cazul in care sunt mai multe loop-uri imbricate,
+                                // acelasi for se poate execuat de mai multe ori
+                return 1;
+              }
+          }
+          else{
+            int val = compute_ASTnode(nod->left);
+            if(val){
+              run_line(nod->right);
+              return 0;
+            }
+            else {
+               nod->hinit = 0; 
+              return 1;
+            }
+          }
+
+          int val = compute_ASTnode(nod->left);
+
+          if(val){
+            run_line(nod->right);
+            return 0;
+          }
+          else{
+
+            return 1;
+          }
         }
 
     }
@@ -952,6 +1041,8 @@ void compile(){
   vector<token> vec;
   linieCod *prev = nullptr, *curr;
   ASTnode *aux;
+
+  vector<pair<linieCod*, linieCod*>> paranteze_inchise;
 
   while(getline(fin, linie)){
 
@@ -1042,9 +1133,45 @@ void compile(){
 
     }
 
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "pentru"){
+
+      linieCod *poz = curr;
+      int nrd = 0;
+
+      while(poz != nullptr){
+
+        //cout << poz->nod->t.val << endl; 
+
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "pentru")
+          nrd++;
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "sfarsit_pentru")
+          nrd--;
+        if(nrd == 0)
+          break;
+
+        poz = poz->next1;
+      }
+
+      if(poz == nullptr){
+        cout << "eroare : pentru neinchis\n";
+        exit(0);
+      }
+
+      // poz points to paranteza inchisa corespunzatoare
+
+      curr -> next2 = poz -> next1; // daca nu intra in for, se duce dupa acolada finala
+      //poz -> next1 = curr; // cand termina for-ul, o ia de la inceput
+                             // nu merge bagat aici ptr ca poate face infinite loop
+      paranteze_inchise.push_back({poz, curr});
+
+    }
+
     curr = curr -> next1;
 
   }
+
+  for(auto &e : paranteze_inchise)
+    e.first->next1 = e.second;
 
 }
 
