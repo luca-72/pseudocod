@@ -922,38 +922,23 @@ int run_line(ASTnode *nod) {
           if(nod->hinit == 0){
               run_line(nod->init);
               nod->hinit = 1;
-
-              int val = compute_ASTnode(nod->left);
-              if(val)
-                return 0;
-              else{
-                nod->hinit = 0; // in cazul in care sunt mai multe loop-uri imbricate,
-                                // acelasi for se poate execuat de mai multe ori
-                return 1;
-              }
           }
-          else{
-            int val = compute_ASTnode(nod->left);
-            if(val){
-              run_line(nod->right);
-              return 0;
-            }
-            else {
-               nod->hinit = 0; 
-              return 1;
-            }
-          }
-
+          
           int val = compute_ASTnode(nod->left);
-
           if(val){
-            run_line(nod->right);
+            //run_line(nod->right);
             return 0;
           }
-          else{
-
+          else {
+            nod->hinit = 0; 
             return 1;
           }
+      
+        }
+
+        if(nod->t.val == "sfarsit_pentru"){
+          run_line(nod->init); // a treia instructiune din for, aia care se repeta
+          return 0;
         }
 
     }
@@ -1163,6 +1148,8 @@ void compile(){
       //poz -> next1 = curr; // cand termina for-ul, o ia de la inceput
                              // nu merge bagat aici ptr ca poate face infinite loop
       paranteze_inchise.push_back({poz, curr});
+
+      poz->nod->init = curr->nod->right; // ultima instructiune sa aiba a treiaintructiune din for
 
     }
 
