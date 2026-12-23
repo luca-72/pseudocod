@@ -1,5 +1,6 @@
 #include <bits/stdc++.h>
 #include <cstdlib>
+#include <unistd.h>
 using namespace std;
 
 enum tipToken {
@@ -80,7 +81,6 @@ vector<token> tokenize(string linie) {
         s.push_back(linie[i]);
         i++;
       }
-
       if (find(cuvinte_cheie.begin(), cuvinte_cheie.end(), s) !=
           cuvinte_cheie.end()) {
         // cuvant cheie
@@ -90,7 +90,6 @@ vector<token> tokenize(string linie) {
         t.tip = VARIABILA;
       }
       t.val = s;
-
       sol.push_back(t);
       continue;
     }
@@ -213,18 +212,16 @@ public:
   token t;
   ASTnode *left;
   ASTnode *right;
-  ASTnode *next;
 
   ASTnode(token tok) {
     t = tok;
     left = nullptr;
     right = nullptr;
-    next = nullptr;
   }
   ASTnode() {
+    t = token();
     left = nullptr;
     right = nullptr;
-    next = nullptr;
   }
 };
 
@@ -312,6 +309,9 @@ bool parantezat(vector<token> v, bool &corect) {
 }
 
 void elimina_paranteze(vector<token> &v) {
+
+  if(v.empty())
+    return;
 
   while (!stiva.empty())
     stiva.pop();
@@ -427,6 +427,7 @@ ASTnode *parse_expresie_aritmetica(vector<token> v) {
       return sol;
     } else {
       cout << "eroare : expresie aritmetica incorecta\n";
+      exit(0);
     }
   }
 
@@ -449,14 +450,12 @@ ASTnode *parse_expresie_aritmetica(vector<token> v) {
 
 ASTnode *parse_expresie_comparativa(vector<token> v) {
 
-  /////
-
+  /*
   cout << "\nse rezolva expresia comparativa\n";
   for (auto e : v)
     cout << e.val << " ";
   cout << endl;
-
-  /////
+  */
 
   // (a + 2) * (1-b) <= c+2*(1-0)
 
@@ -524,14 +523,13 @@ ASTnode *parse_expresie_comparativa(vector<token> v) {
 
 ASTnode *parse_expresie_logica(vector<token> v) {
 
-  /////
-
+  /*
   cout << "\nse rezolva expresia logica\n";
   for (auto e : v)
     cout << e.val << " ";
   cout << endl;
 
-  /////
+  */
 
   if (v.empty()) {
     cout << "eroare : expresie logica goala (nu stiu exact cum)\n";
@@ -625,9 +623,19 @@ ASTnode *parse_expresie_logica(vector<token> v) {
 
 bool este_expresie_logica(vector<token> v) {
 
+  for(int i = 0;i<v.size();i++){
+    if(i%2==1){
+      if(v[i].tip != OPERATOR_ARITMETIC && v[i].tip != OPERATOR_COMPARATIV && v[i].tip != OPERATOR_LOGIC)
+        return false;
+    }
+    else{
+      if(v[i].tip != VARIABILA && v[i].tip != NUMAR)
+        return false;
+    }
+  }
+
   return true;
 
-  // to do
 }
 
 vector<token> get_line(int ind) {
@@ -693,16 +701,14 @@ ASTnode *parse_line(vector<token> v, int ind) {
   // to do : de verificat daca cuvintele-cheie sunt pe pozitiile corecte
   if (contine(v, "daca")) {
 
-    // e prost, trebuie sters
-
     // format : DACA conditie_logica ATUNCI
     //              cod
-    //          SFARSIT DACA
+    //          SFARSIT_DACA
     //          ALTFEL
     //              cod
-    //          SFARSIT ALTFEL
+    //          SFARSIT_ALTFEL
 
-    if (v[v.size() - 1].tip != CUVANT_CHEIE ||
+    if (v.size() < 2 || v[v.size() - 1].tip != CUVANT_CHEIE ||
         v[v.size() - 1].val != "atunci") {
       cout << "eroare sintaxa daca\n";
       exit(0);
@@ -713,40 +719,10 @@ ASTnode *parse_line(vector<token> v, int ind) {
     vaux.erase(vaux.begin() + vaux.size() - 1); // atunci
     vaux.erase(vaux.begin());                   // daca
 
-    int cnt = 1;
-    int deschise = 1;
-
     if (este_expresie_logica(vaux)) {
 
       sol->t = v[0]; // daca
       sol->left = parse_expresie_logica(vaux);
-
-      solaux = sol;
-
-      while (true) {
-
-        vnext = get_line(ind + cnt);
-        cnt++;
-
-        if (vnext.empty())
-          continue;
-
-        if (vnext[0].tip == CUVANT_CHEIE && vnext[0].val == "sfarsit_daca")
-          deschise--;
-        if (vnext[0].tip == CUVANT_CHEIE && vnext[0].val == "daca")
-          deschise++;
-
-        if (deschise < 0) {
-          cout << "eroare : if-uri neinchise\n";
-          exit(0);
-        }
-        if (deschise == 0) {
-          break;
-        }
-
-        solaux->next = parse_line(vnext, ind + cnt);
-        solaux = solaux->next;
-      }
 
     } else {
       cout << "eroare sintaxa daca\n";
@@ -755,6 +731,16 @@ ASTnode *parse_line(vector<token> v, int ind) {
 
     return sol;
   }
+
+  if (contine(v, "sfarsit_daca")) {
+    if(!(v.size() == 1 && v[0].tip == CUVANT_CHEIE && v[0].val == "sfarsit_daca")){
+      cout << "eroare sfarsit_daca\n";
+      exit(0);
+    }
+    sol->t = v[0];
+    return sol;
+  }
+
   if (contine(v, "altfel")) {
 
     return sol;
@@ -802,10 +788,10 @@ class linieCod{
 
 int compute_ASTnode(ASTnode *nod){
 
-  token curr = nod->t;
-
   if(nod == nullptr)
     return 0;
+
+  token curr = nod->t;
 
   if(curr.tip == NUMAR)
     return stoi(nod->t.val);
@@ -855,7 +841,7 @@ int compute_ASTnode(ASTnode *nod){
 
 }
 
-void run_line(ASTnode *nod) { 
+int run_line(ASTnode *nod) { 
     
     if (nod->t.tip == CUVANT_CHEIE){
 
@@ -864,13 +850,21 @@ void run_line(ASTnode *nod) {
             int val;
             cin >> val;
             variabile[var] = val;
-            return;
+            return 0;
         }
 
         if(nod->t.val == "afiseaza"){
           int val = compute_ASTnode(nod->left);
           cout << val << "\n";
-          return;
+          return 0;
+        }
+
+        if(nod->t.val == "daca"){
+          int val = compute_ASTnode(nod->left);
+          if(val)
+            return 0;
+          else
+            return 1;
         }
 
     }
@@ -882,9 +876,11 @@ void run_line(ASTnode *nod) {
       string var = nod->left->t.val;
       int val = compute_ASTnode(nod->right);
       variabile[var] = val;
-      return;
+      return 0;
 
     }
+
+    return 0;
 
 }
 
@@ -937,6 +933,16 @@ void afis_vec(vector<token> vec){
 
 }
 
+void afis_lines(linieCod *nod1){
+  linieCod *nod = nod1;
+  cout << endl;
+  while(nod!=nullptr){
+    cout << nod->nod->t.val << endl;
+    nod = nod -> next1;
+  }
+  cout << endl;
+}
+
 linieCod *root = nullptr;
 
 void compile(){
@@ -964,17 +970,97 @@ void compile(){
 
   }
 
+  //afis_lines(root);
+
+  curr = root;
+  while(curr != nullptr){
+
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "daca"){
+
+      // paranteze CORESPUNZATOARE = poz
+      // curr -> next2 duce la else
+      // else duce la "final else"
+      
+      int nrd = 0;
+      linieCod *poz = curr, *poz2, *poz3;
+
+      while(poz != nullptr){
+
+        //cout << poz->nod->t.val << endl; 
+
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "daca")
+          nrd++;
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "sfarsit_daca")
+          nrd--;
+        if(nrd == 0)
+          break;
+
+        poz2 = poz;
+        poz = poz->next1;
+      }
+
+      if(poz == nullptr){
+        cout << nrd << "   ";
+        cout << "eroare : daca neinchis1\n";
+        exit(0);
+      }
+
+      // poz corespunde parantezei care inchide if-ul. poate exista un else dupa
+      // poz2 e ultima linie din if
+
+      if(poz->next1 != nullptr && poz->next1->nod->t.tip == CUVANT_CHEIE && poz->next1->nod->t.val == "altfel"){
+        // exista else
+        curr ->next2 = poz->next1->next1; // prima linie dupa else
+
+        nrd = 0;
+        poz3 = poz->next1;
+
+        while(poz3 != nullptr){
+          if(poz3->nod->t.tip == CUVANT_CHEIE && poz3->nod->t.val == "altfel")
+            nrd++;
+          if(poz3->nod->t.tip == CUVANT_CHEIE && poz3->nod->t.val == "sfarsit_altfel")
+            nrd--;
+          if(nrd == 0)
+            break;
+          poz3 = poz3->next1;
+        }
+
+        // poz3 are } pt else
+
+        poz2->next1 = poz3->next1; // finalul instructiunilor din if sa duca dupa else
+
+      } 
+      else{
+        if(poz->next1 == nullptr){
+          // nu mai e nimic dupa
+          curr -> next2 = nullptr; // asa era si inainte
+        }
+        else {
+          curr -> next2 = poz->next1; // urmatoare linie dupa }
+        }
+      }
+
+    }
+
+    curr = curr -> next1;
+
+  }
+
 }
 
 void run(){
 
   linieCod *curr = root;
 
+  int step;
+
   while(curr != nullptr){
 
-    run_line(curr->nod);
-    curr = curr->next1;
-
+    step = run_line(curr->nod);
+    if(step == 0)
+      curr = curr->next1;
+    else
+      curr = curr ->next2;
   }
 
 }
