@@ -32,8 +32,8 @@ public:
 
 const vector<string> cuvinte_cheie = {
     "citeste",  "afiseaza", "daca",   "cat_timp", "pentru",      "executa",
-    "continua", "operste",  "altfel", "atunci",   "sfarsit_daca",
-    "sfarsit_pentru"}; // to do :
+    "continua", "opreste",  "altfel", "atunci",   "sfarsit_daca",
+    "sfarsit_pentru", "sfarsit_cat_timp", "sfarsit_altfel"}; // to do :
                                                                    // completat!
 
 const string operatori_aritmetici = "+*-:%"; // to do
@@ -609,7 +609,7 @@ ASTnode *parse_expresie_logica(vector<token> v) {
     return sol;
   }
 
-  cout << "\noperatorul cel mai putin semnificativ : " << v[poz].val << endl;
+  //cout << "\noperatorul cel mai putin semnificativ : " << v[poz].val << endl;
 
   for (int i = 0; i < poz; i++)
     l.push_back(v[i]);
@@ -630,8 +630,11 @@ ASTnode *parse_expresie_logica(vector<token> v) {
 
 bool este_expresie_logica(vector<token> v) {
 
+  int h = 0;
   for(int i = 0;i<v.size();i++){
-    if(i%2==1){
+    if(v[i].tip == PARANTEZA)
+      continue;
+    if(h){
       if(v[i].tip != OPERATOR_ARITMETIC && v[i].tip != OPERATOR_COMPARATIV && v[i].tip != OPERATOR_LOGIC)
         return false;
     }
@@ -639,6 +642,7 @@ bool este_expresie_logica(vector<token> v) {
       if(v[i].tip != VARIABILA && v[i].tip != NUMAR)
         return false;
     }
+    h = !h;
   }
 
   return true;
@@ -742,8 +746,6 @@ ASTnode *parse_line(vector<token> v, int ind) {
 
   if (contine(v, "pentru")) {
 
-    // trebuie testata partea asta!
-
     // practic un if, doar ca ultima instructiune duce iar la conditia de sus
     /*
     
@@ -797,16 +799,63 @@ ASTnode *parse_line(vector<token> v, int ind) {
     sol->t = v[0];
     return sol;
   }
+
   if (contine(v, "cat_timp")) {
+    
+    /*
+    format
+
+      CAT_TIMP expresie logica EXECUTA
+        cod
+      sfarsit_cat_timp
+    
+    */
+
+    if(!(v.size() >= 2 && v[0].val == "cat_timp" && v[v.size()-1].val == "executa")){
+      cout << "eroare cat_timp\n";
+      exit(0);
+    }
+
+    vector<token> expr;
+    int i;
+
+    for(i = 1; i < v.size() - 1;i++){
+      if(v[i].tip == SEPARATOR && v[i].val == ",")
+        break;
+      expr.push_back(v[i]);
+    }
+    i++;
+
+    sol -> t = v[0];
+    sol ->left = parse_expresie_logica(expr);
 
     return sol;
   }
+
+  if (contine(v, "sfarsit_cat_timp")) {
+    if(!(v.size() == 1 && v[0].tip == CUVANT_CHEIE && v[0].val == "sfarsit_cat_timp")){
+      cout << "eroare sfarsit_cat_timp\n";
+      exit(0);
+    }
+    sol->t = v[0];
+    return sol;
+  }
+
   if (contine(v, "continua")) {
-
+    if(!(v.size() == 1 && v[0].val == "continua")){
+      cout << "eroare continua\n";
+      exit(0);
+    }
+    sol->t = v[0];
     return sol;
   }
+  
   if (contine(v, "opreste")) {
-
+    if(!(v.size() == 1 && v[0].val == "opreste")){
+      cout << "eroare opreste\n";
+      exit(0);
+    }
+    sol->t = v[0];
     return sol;
   }
 
@@ -870,6 +919,8 @@ int compute_ASTnode(ASTnode *nod){
       return bool(compute_ASTnode(nod->left) >= compute_ASTnode(nod->right));
     if(curr.val == "<=")
       return bool(compute_ASTnode(nod->left) <= compute_ASTnode(nod->right));
+    if(curr.val == "!=")
+      return bool(compute_ASTnode(nod->left) != compute_ASTnode(nod->right));
   }
 
   if(curr.tip == OPERATOR_ARITMETIC){
@@ -941,7 +992,22 @@ int run_line(ASTnode *nod) {
           return 0;
         }
 
-    }
+        if(nod->t.val == "cat_timp"){
+          int val = compute_ASTnode(nod->left);
+          if(val)
+            return 0;
+          else
+            return 1;
+        }
+
+        if(nod->t.val == "opreste")
+          return 0;
+
+        if(nod->t.val == "continua"){
+          run_line(nod->init);
+          return 0;
+        }
+      }
 
     if(nod->t.tip == ATRIBUIRE){
 
@@ -954,7 +1020,7 @@ int run_line(ASTnode *nod) {
 
     }
 
-    return 0;
+  return 0;
 
 }
 
@@ -1024,7 +1090,7 @@ void compile(){
   ifstream fin("pseudocod.txt");
   string linie;
   vector<token> vec;
-  linieCod *prev = nullptr, *curr;
+  linieCod *prev = nullptr, *curr, *last_loop = nullptr;
   ASTnode *aux;
 
   vector<pair<linieCod*, linieCod*>> paranteze_inchise;
@@ -1120,6 +1186,8 @@ void compile(){
 
     if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "pentru"){
 
+      last_loop = curr;
+
       linieCod *poz = curr;
       int nrd = 0;
 
@@ -1149,13 +1217,69 @@ void compile(){
                              // nu merge bagat aici ptr ca poate face infinite loop
       paranteze_inchise.push_back({poz, curr});
 
-      poz->nod->init = curr->nod->right; // ultima instructiune sa aiba a treiaintructiune din for
+      poz->nod->init = curr->nod->right; // ultima instructiune sa aiba a treia intructiune din for
 
     }
+
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "cat_timp"){
+
+      last_loop = curr;
+
+      linieCod *poz = curr;
+      int nrd = 0;
+
+      while(poz != nullptr){
+
+        //cout << poz->nod->t.val << endl; 
+
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "cat_timp")
+          nrd++;
+        if(poz->nod->t.tip == CUVANT_CHEIE && poz->nod->t.val == "sfarsit_cat_timp")
+          nrd--;
+        if(nrd == 0)
+          break;
+
+        poz = poz->next1;
+      }
+
+      if(poz == nullptr){
+        cout << "eroare : cat_timp neinchis\n";
+        exit(0);
+      }
+
+      // poz points to paranteza inchisa corespunzatoare
+
+      curr -> next2 = poz -> next1; // daca nu intra in while, se duce dupa acolada finala
+      //poz -> next1 = curr; // cand termina while-ul, o ia de la inceput
+                             // nu merge bagat aici ptr ca poate face infinite loop
+      paranteze_inchise.push_back({poz, curr});
+
+    }
+    
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "opreste"){
+
+      //opreste cel mai apropiat loop (pentru sau cat_timp) , last_loop
+
+      //curr -> next1 = last_loop -> next2;
+
+      paranteze_inchise.push_back({curr, last_loop->next2});
+
+    }
+
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "continua"){
+
+      curr->nod->init = last_loop->nod->right; // se comporta ca ultima instructiune dintr-un for
+
+      paranteze_inchise.push_back({curr, last_loop});
+
+    }
+
 
     curr = curr -> next1;
 
   }
+
+  
 
   for(auto &e : paranteze_inchise)
     e.first->next1 = e.second;
@@ -1171,6 +1295,9 @@ void run(){
   while(curr != nullptr){
 
     step = run_line(curr->nod);
+
+    //cout << curr->nod->t.val << " " << step << endl;
+
     if(step == 0)
       curr = curr->next1;
     else
