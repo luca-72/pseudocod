@@ -13,6 +13,7 @@ enum tipToken {
   OPERATOR_ARITMETIC,
   ATRIBUIRE, // <-
   SEPARATOR, // ,
+  ELEMENT_VECTOR,
   UNKNOWN
 };
 
@@ -47,6 +48,33 @@ const string operatori_aritmetici_grad2 = "*:%";
 map<string, int> variabile;
 map<string, bool> vazut_variabila;
 
+string compute_element_vector(string s){
+
+  string vec, index, var;
+  int i=0, x;
+
+  while(i<s.size() && s[i] != '+'){
+    vec.push_back(s[i]);
+    i++;
+  }
+  i++;
+  while(i<s.size()){
+    var.push_back(s[i]); // variabila
+    i++;
+  }
+
+  x = variabile[var];
+  while(x){
+    index.push_back(char('0' + (x%10)));
+    x /= 10;
+  }
+
+  reverse(index.begin(), index.end());
+
+  return vec + "+" + index;
+
+}
+
 vector<token> tokenize(string linie) {
 
   /*
@@ -78,19 +106,50 @@ vector<token> tokenize(string linie) {
     if (isalpha(linie[i])) {
 
       s.clear();
-      while (i < linie.size() && (isalnum(linie[i]) || linie[i] == '_')) {
+      bool hvec = 0;
+      while (i < linie.size() && (isalnum(linie[i]) || linie[i] == '_' || linie[i] == '[' || linie[i] == ']')) {
         s.push_back(linie[i]);
         i++;
+
+        if(linie[i] == '[' || linie[i] == ']')
+          hvec = 1;
       }
-      if (find(cuvinte_cheie.begin(), cuvinte_cheie.end(), s) !=
-          cuvinte_cheie.end()) {
-        // cuvant cheie
-        t.tip = CUVANT_CHEIE;
-      } else {
-        // variabila
-        t.tip = VARIABILA;
+
+      if(hvec){
+        // aaa[bbb] -> aaa+bbb
+        string s_vec, s_index;
+        int j = 0;
+        while(j < s.size() && s[j] != '['){
+          s_vec.push_back(s[j]);
+          j++;
+        }
+        j++;
+        while(j < s.size() && s[j] != ']'){
+          s_index.push_back(s[j]);
+          j++;
+        }
+        if(j != s.size() - 1 || s_vec.empty() || s_index.empty()){
+          cout << "eroare declarare element vector\n";
+          exit(0);
+        }
+        t.tip = ELEMENT_VECTOR;
+        t.val = s_vec + "+" + s_index;
       }
-      t.val = s;
+
+      else{
+
+        if (find(cuvinte_cheie.begin(), cuvinte_cheie.end(), s) !=
+            cuvinte_cheie.end()) {
+          // cuvant cheie
+          t.tip = CUVANT_CHEIE;
+          t.val = s;
+        } else {
+          // variabila
+          t.tip = VARIABILA;
+          t.val = s;
+        }
+      }
+      
       sol.push_back(t);
       continue;
     }
@@ -250,7 +309,7 @@ bool este_expresie(vector<token> v, int l, int r) {
 
   for (int i = l; i < r; i++) {
     token e = v[i];
-    if (!(e.tip == VARIABILA || e.tip == NUMAR || e.tip == OPERATOR_LOGIC ||
+    if (!(e.tip == VARIABILA || e.tip == NUMAR || e.tip == ELEMENT_VECTOR || e.tip == OPERATOR_LOGIC ||
           e.tip == OPERATOR_COMPARATIV || e.tip == OPERATOR_ARITMETIC || e.tip == PARANTEZA))
       return false;
   }
@@ -429,7 +488,7 @@ ASTnode *parse_expresie_aritmetica(vector<token> v) {
   }
 
   if (exista_op == false) {
-    if (v.size() == 1 && (v[0].tip == VARIABILA || v[0].tip == NUMAR)) {
+    if (v.size() == 1 && (v[0].tip == VARIABILA || v[0].tip == NUMAR || v[0].tip == ELEMENT_VECTOR)) {
       sol = new ASTnode(v[0]);
       return sol;
     } else {
@@ -639,7 +698,7 @@ bool este_expresie_logica(vector<token> v) {
         return false;
     }
     else{
-      if(v[i].tip != VARIABILA && v[i].tip != NUMAR)
+      if(v[i].tip != VARIABILA && v[i].tip != NUMAR && v[i].tip != ELEMENT_VECTOR)
         return false;
     }
     h = !h;
@@ -663,7 +722,7 @@ ASTnode *parse_line(vector<token> v, int ind) {
   if (v.empty())
     return sol;
 
-  if (v.size() >= 3 && v[0].tip == VARIABILA && v[1].tip == ATRIBUIRE) {
+  if (v.size() >= 3 && (v[0].tip == VARIABILA || v[0].tip == ELEMENT_VECTOR) && v[1].tip == ATRIBUIRE) {
 
     // VARIABILA <- EXPRESIE
 
@@ -677,7 +736,7 @@ ASTnode *parse_line(vector<token> v, int ind) {
   }
 
   if (contine(v, "citeste") && v[0].val == "citeste") {
-    if (v.size() >= 2 && v[0].val == "citeste" && v[1].tip == VARIABILA) {
+    if (v.size() >= 2 && v[0].val == "citeste" && (v[1].tip == VARIABILA || v[1].tip == ELEMENT_VECTOR)) {
       sol->t = v[0];
       sol->left = new ASTnode(v[1]);
     } else {
@@ -896,6 +955,10 @@ int compute_ASTnode(ASTnode *nod){
   if(curr.tip == VARIABILA)
     return variabile[nod->t.val];
 
+  if(curr.tip == ELEMENT_VECTOR)
+    return variabile[compute_element_vector(nod->t.val)];
+  
+
   if(curr.tip == OPERATOR_LOGIC){
 
     if(curr.val == "&")
@@ -947,7 +1010,12 @@ int run_line(ASTnode *nod) {
     if (nod->t.tip == CUVANT_CHEIE){
 
         if(nod->t.val == "citeste"){
-            string var = nod->left->t.val;
+            string var;
+            if(nod->t.tip == VARIABILA)
+              var = nod->left->t.val;
+            else
+              var = compute_element_vector(nod->left->t.val);
+              
             int val;
             cin >> val;
             variabile[var] = val;
@@ -1273,7 +1341,6 @@ void compile(){
       paranteze_inchise.push_back({curr, last_loop});
 
     }
-
 
     curr = curr -> next1;
 
