@@ -803,6 +803,25 @@ ASTnode *parse_line(vector<token> v, int ind) {
     return sol;
   }
 
+  if(contine(v, "altfel")){
+    if(!(v.size() == 1 && v[0].val == "altfel")){
+      cout << "aroare sintaxa altfel\n";
+      exit(0);
+    }
+    sol -> t = v[0];
+    return sol;
+  }
+
+  if(contine(v, "sfarsit_altfel")){
+
+    if(!(v.size() == 1 && v[0].val == "sfarsit_altfel")){
+      cout << "aroare sintaxa sfarsit_altfel\n";
+      exit(0);
+    }
+    sol -> t = v[0];
+    return sol;
+  }
+
   if (contine(v, "pentru")) {
 
     // practic un if, doar ca ultima instructiune duce iar la conditia de sus
@@ -994,10 +1013,20 @@ int compute_ASTnode(ASTnode *nod){
       return compute_ASTnode(nod->left) - compute_ASTnode(nod->right);
     if(curr.val == "*")
       return compute_ASTnode(nod->left) * compute_ASTnode(nod->right);
-    if(curr.val == ":")
+    if(curr.val == ":"){
+      if(compute_ASTnode(nod->right) == 0){
+        cout << "eroare : impartire prin 0\n";
+        exit(0);
+      }
       return compute_ASTnode(nod->left) / compute_ASTnode(nod->right);
-    if(curr.val == "%")
+    }
+    if(curr.val == "%"){
+      if(compute_ASTnode(nod->right) == 0){
+        cout << "eroare : impartire prin 0\n";
+        exit(0);
+      }
       return compute_ASTnode(nod->left) % compute_ASTnode(nod->right);
+    }
 
   }
 
@@ -1011,7 +1040,7 @@ int run_line(ASTnode *nod) {
 
         if(nod->t.val == "citeste"){
             string var;
-            if(nod->t.tip == VARIABILA)
+            if(nod->left->t.tip == VARIABILA)
               var = nod->left->t.val;
             else
               var = compute_element_vector(nod->left->t.val);
@@ -1072,7 +1101,8 @@ int run_line(ASTnode *nod) {
           return 0;
 
         if(nod->t.val == "continua"){
-          run_line(nod->init);
+          if(nod->init != nullptr)
+            run_line(nod->init);
           return 0;
         }
       }
@@ -1161,6 +1191,8 @@ void compile(){
   linieCod *prev = nullptr, *curr, *last_loop = nullptr;
   ASTnode *aux;
 
+  stack<linieCod*> stiva;
+
   vector<pair<linieCod*, linieCod*>> paranteze_inchise;
 
   while(getline(fin, linie)){
@@ -1237,8 +1269,8 @@ void compile(){
 
         // poz3 are } pt else
 
-        poz2->next1 = poz3->next1; // finalul instructiunilor din if sa duca dupa else
-
+        //poz2->next1 = poz3->next1; // finalul instructiunilor din if sa duca dupa else
+        paranteze_inchise.push_back({poz2, poz3->next1});
       } 
       else{
         if(poz->next1 == nullptr){
@@ -1254,7 +1286,8 @@ void compile(){
 
     if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "pentru"){
 
-      last_loop = curr;
+      //last_loop = curr;
+      stiva.push(curr);
 
       linieCod *poz = curr;
       int nrd = 0;
@@ -1291,7 +1324,9 @@ void compile(){
 
     if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "cat_timp"){
 
-      last_loop = curr;
+      //last_loop = curr;
+
+      stiva.push(curr);
 
       linieCod *poz = curr;
       int nrd = 0;
@@ -1323,6 +1358,28 @@ void compile(){
       paranteze_inchise.push_back({poz, curr});
 
     }
+
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "sfarsit_pentru"){
+
+      if(stiva.empty()){
+        cout << "eroare : pentru neinchis\n";
+        exit(0);
+      }
+
+      stiva.pop();
+
+    }
+
+    if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "sfarsit_cat_timp"){
+
+      if(stiva.empty()){
+        cout << "eroare : cat_timp neinchis\n";
+        exit(0);
+      }
+
+      stiva.pop();
+
+    }
     
     if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "opreste"){
 
@@ -1330,13 +1387,27 @@ void compile(){
 
       //curr -> next1 = last_loop -> next2;
 
+      if(stiva.empty()){
+        cout << "eroare : opreste este in afara unui loop\n";
+        exit(0);
+      }
+
+      last_loop = stiva.top();
+
       paranteze_inchise.push_back({curr, last_loop->next2});
 
     }
 
     if(curr->nod->t.tip == CUVANT_CHEIE && curr->nod->t.val == "continua"){
 
-      curr->nod->init = last_loop->nod->right; // se comporta ca ultima instructiune dintr-un for
+      if(stiva.empty()){
+        cout << "eroare : continua este in afara unui loop\n";
+        exit(0);
+      }
+
+      last_loop = stiva.top();
+
+// se comporta ca ultima instructiune dintr-un for
 
       paranteze_inchise.push_back({curr, last_loop});
 
