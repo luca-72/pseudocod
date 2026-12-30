@@ -1,4 +1,4 @@
-# Pseudocode Interpreter
+# interpretor pseudocod
 
 Un interpretor de pseudocod in romana. Human-slop.
 Are si o aplicatie in alt repo.
