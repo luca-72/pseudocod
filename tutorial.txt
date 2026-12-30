@@ -1,0 +1,69 @@
+
+exemplu cod 
+
+pentru i<-1, i<=n, i<-i+1 executa
+    daca n % i = 0 atunci
+        afiseaza i
+    sfarsit_daca
+sfarsit_pentru
+
+
+CITIRE 
+    citeste nume_variabila
+    ex : citeste n
+
+AFISARE
+    afiseaza expresie_aritmetica
+    ex : afiseaza (n + 1) * 2
+
+ATRIBUIRE
+    nume_variabila <- expresie_aritmetica 
+    ex : i <- i + 1
+
+DACA
+    daca expresie_logica atunci
+        bucata_cod
+    sfarsit_daca
+
+    altfel
+        bucata_cod
+    sfarsit_altfel
+
+    ex:
+        daca n % 2 = 0 atunci
+            afiseaza n / 2
+        sfarsit_daca
+
+        altfel
+            afiseaza (n+1) / 2
+        sfarsit_altfel
+
+PENTRU
+
+    pentru instructiune_initiala, conditie, instructiune_repetitiva executa
+        bucata_cod
+    sfarsit_pentru
+
+    ex :
+        pentru i<-1, i<=n, i<-i+1 executa
+            daca n % i = 0 atunci
+                afiseaza i
+            sfarsit_daca
+        sfarsit_pentru
+
+CAT_TIMP
+
+    cat_timp conditie executa
+        bucata_cod
+    sfarsit_cat_timp
+
+    ex : 
+        cat_timp n > 0 executa
+            afiseaza n
+            n <- n - 1
+        sfarsit_cat_timp
+
+cateva observatii:
+    - valorile sunt de 32 de biti
+    - operatorii unari nu merg (afiseaza -numar)
+    - nu se pot afisa stringuri (afiseaza "hello world!"), coming soon
