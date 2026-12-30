@@ -1,0 +1,11 @@
+# Build output
+/interpreter
+/interpreter.exe
+/a.out
+/build/
+
+# Editor and OS files
+/.vscode/
+/.idea/
+.DS_Store
+
