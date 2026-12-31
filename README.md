@@ -1,7 +1,8 @@
 # interpretor pseudocod
 
-Un interpretor de pseudocod in romana. Human-slop.
-Are si o aplicatie in alt repo.
+Un interpretor de pseudocod in romana. Nu e vibecodat (human-slop).
+Este format dintr-un lexer (tokenizer), un parser (care formeaza un (mai multe defapt) Abstract Syntax Tree) si un interpretor propriu-zis.
+Are si o aplicatie in alt repo (https://github.com/luca-72/pscode-editor).
 
 ## Build
 
