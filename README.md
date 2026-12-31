@@ -7,7 +7,7 @@ Are si o aplicatie in alt repo (https://github.com/luca-72/pscode-editor).
 ## Build
 
 ```sh
-g++ -std=c++17 -Wall -Wextra -Iinclude src/lexer.cpp src/parser.cpp src/interpreter.cpp -o interpreter
+g++ -std=c++17 -Iinclude src/lexer.cpp src/parser.cpp src/interpreter.cpp -o interpreter
 ```
 
 ## Run
